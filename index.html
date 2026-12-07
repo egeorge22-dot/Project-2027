@@ -1143,6 +1143,7 @@ a:not(.btn):hover{background-size:100% 1.5px}
   :root:not([data-theme="light"]) .bnav .dotb{background:#FF7A59;color:#0B1033}
   :root:not([data-theme="light"]) .sheet .card{background:#12184A}
 }
+.who-btn.locked{cursor:default;pointer-events:none}
 </style>
 </head>
 <body>
@@ -1472,7 +1473,7 @@ Bucharest|Romania|44.4268|26.1025|HU`.split("\n").map(l=>{ const [name,country,l
 
 const GAZBY=Object.fromEntries(GAZ.map(g=>[g.name.toLowerCase(),g]));
 
-let state={ comments:[], avatars:{}, travelers:[], stops:[], tasks:[], notes:[], expenses:[], packing:[], activity:[], me:null, noteSort:"new", settings:{eurAud:1.622},
+let state={ fixed:{}, comments:[], avatars:{}, travelers:[], stops:[], tasks:[], notes:[], expenses:[], packing:[], activity:[], me:null, noteSort:"new", settings:{eurAud:1.622},
   view:store.get("view")||"all", hidden:new Set(JSON.parse(store.get("hidden")||"[]")), sel:null,
   tier:store.get("tier")||"h", cur:store.get("cur")||"AUD", taskFilter:"open" };
 let db=null, assets=null, userNs=null, myId=null, canWrite=true, uploadingFor=null;
@@ -1482,11 +1483,13 @@ const tColor=id=>COLORS[tIdx(id)%COLORS.length];
 const tName=id=>tById(id)?.name||"Someone";
 const stopsOf=id=>state.stops.filter(s=>s.traveler===id).sort((a,b)=>(a.start||"").localeCompare(b.start||""));
 const money=eur=>{ const v=state.cur==="AUD"?eur*num(state.settings.eurAud||1.622):eur; return (state.cur==="AUD"?"A$":"€")+Math.round(v).toLocaleString("en-AU"); };
-const viewing=()=>tById(state.view)?state.view:(tById(state.me)?state.me:(state.travelers[0]?state.travelers[0].id:null));
+const fixedOf=tid=>{ const d=state.fixed&&state.fixed[tid]; return Array.isArray(d)?d:(tById(tid)?.fixed||[]); };
+function saveFixed(tid,list){ return write(()=>db.doc("fixed/"+tid).set({list})); }
+const viewing=()=>tById(state.me)?state.me:(state.travelers[0]?state.travelers[0].id:null);
 const whoDot=id=>el("span",{class:"who"},el("span",{class:"dotc",style:"--c:"+(id?tColor(id):"var(--ink-3)")}),id?tName(id):"Group");
 
 /* ---------- view switch ---------- */
-function setView(v){ state.view=v; store.set("view",v); state.sel=null; applyViewColor(); renderAll(); if (viewing()) fitTo(viewing()); else { vb={x:0,y:0,w:W,h:H}; setVB(); } }
+function setView(v){ state.sel=null; if (v&&tById(v)) fitTo(v); }
 function applyViewColor(){ const v=viewing(); document.getElementById("app").style.setProperty("--vc",v?tColor(v):"var(--t0)"); }
 function renderViewAs(){
   const box=$("#viewas"); box.innerHTML=""; const v=viewing(), cur=v?tById(v):null;
@@ -1503,8 +1506,10 @@ function renderViewAs(){
   if (me) list.append(item(me.id,me.name,subOf(me),true));
   list.append(el("div",{class:"who-sep"}));
   for (const t of state.travelers) if (!me||t.id!==me.id) list.append(item(t.id,t.name,subOf(t),(myId&&t.uid===myId)));
-  btn.addEventListener("click",e=>{ e.stopPropagation(); list.hidden=!list.hidden; btn.setAttribute("aria-expanded",String(!list.hidden)); });
-  box.append(btn,list);
+  // profiles are locked to the signed-in person: show who you are, no switching
+  btn.removeAttribute("aria-haspopup"); btn.removeAttribute("aria-expanded"); btn.setAttribute("aria-label","Signed in as "+(cur?cur.name:"?")); btn.tabIndex=-1; btn.classList.add("locked");
+  { const c=btn.querySelector("svg:last-child"); if (c) c.remove(); const wl=btn.querySelector(".wl"); if (wl) wl.textContent=v===state.me?"Signed in":"Not linked to a traveller yet"; }
+  box.append(btn);
   const mb=$("#meBtn"); if (mb){ mb.textContent=me?ini(me.name):"•"; mb.style.backgroundColor=me?tColor(me.id):""; paintAv(mb,me&&me.id); }
 }
 document.addEventListener("click",e=>{ const l=document.querySelector(".who-list"); if(l&&!l.hidden&&!e.target.closest("#viewas")){ l.hidden=true; } });
@@ -1660,7 +1665,7 @@ function stopCost(s,tier){ const n=nightsOf(s), pick=v=>typeof v==="object"&&v?n
 function travelerBudget(tid,tier){ const sum={n:0,stay:0,food:0,local:0,fun:0,events:0,hop:0};
   for (const s of stopsOf(tid)){ const c=stopCost(s,tier); for (const k in sum) sum[k]+=c[k]; }
   const extraFl=state.tasks.filter(x=>x.kind==="flight"&&x.owner===tid&&!x.link).reduce((a,x)=>a+num(x.paid!=null&&x.paid!==""?x.paid:x.est),0);
-  const fixed=(tById(tid)?.fixed||[]).reduce((a,f)=>a+num(f.cost),0)+extraFl, ground=sum.stay+sum.food+sum.local+sum.fun+sum.events+sum.hop, buffer=Math.round(ground*.1);
+  const fixed=fixedOf(tid).reduce((a,f)=>a+num(f.cost),0)+extraFl, ground=sum.stay+sum.food+sum.local+sum.fun+sum.events+sum.hop, buffer=Math.round(ground*.1);
   return {...sum,fixed,buffer,ground,total:ground+fixed+buffer}; }
 const spentBy=tid=>state.expenses.reduce((a,e)=>{ if (e.shared) return a+(Array.isArray(e.split)&&e.split.includes(tid)?(shareOf(e)[tid]||0):0); if (e.kind==="settle") return a; return a+((e.who||"me")===tid?num(e.amount):0); },0);
 const tasksFor=tid=>state.tasks.filter(t=>!tid||t.owner===tid||!t.owner);
@@ -1729,7 +1734,7 @@ function renderDash(){
   { const open=tasksFor(v).filter(x=>x.status!=="done").length;
     left.append(el("div",{class:"box"},el("div",{class:"h2"},"Book next"),attentionList(tasksFor(v),3),el("button",{class:"btn ghost sm",style:"margin-top:10px",onclick:()=>showTab("bookings")},open>3?"See all "+open+" bookings":"Manage bookings + files"))); }
   if (ss.length){ const tl=el("div",{class:"tl"}); const ti=iso(today());
-    const fl=(t.fixed||[]).filter(f=>/flight/i.test(f.name));
+    const fl=fixedOf(t.id).filter(f=>/flight/i.test(f.name));
     fl.forEach(f=>tl.append(el("div",{class:"it"},el("span",{class:"d"},fmt(ss[0].start)),el("span",{},el("span",{class:"pill p-leg",style:"margin-right:6px"},"Flight"),f.name),(isMine(v)?el("span",{class:"muted num",style:"font-size:12px"},money(num(f.cost))):el("span")))));
     ss.forEach(s=>{ if (s.hop?.name&&num(s.hop.cost)>0) tl.append(el("div",{class:"it"},el("span",{class:"d"},fmt(s.start)),el("span",{},el("span",{class:"pill p-leg",style:"margin-right:6px"},/^\s*bus\b/i.test(s.hop.name)?"Bus":/fly|flight/i.test(s.hop.name)?"Flight":/\bbus\b/i.test(s.hop.name)?"Bus":/ferry|catamaran|boat/i.test(s.hop.name)?"Ferry":"Train"),s.hop.name),(isMine(v)?el("span",{class:"muted num",style:"font-size:12px"},money(num(s.hop.cost))):el("span")))); });
     const legsN=tl.children.length, legsCost=fl.reduce((a,f)=>a+num(f.cost),0)+ss.reduce((a,s)=>a+(s.hop?.name?num(s.hop.cost):0),0);
@@ -1758,7 +1763,7 @@ function fileChip(f,t){ const isImg=/^image\//.test(f.type||"");
 function renderTasks(){
   const v=viewing(), scope=tasksFor(v), f=state.taskFilter;
   { const n=scope.filter(t=>t.status!=="done").length; $("#bkBadge").textContent=n; const d=$("#bkDot"); if(d){ d.textContent=n; d.hidden=!n; } }
-  $("#bkScope").textContent=v?"Showing "+tName(v)+"'s bookings and group ones":"Showing everyone's bookings";
+  $("#bkScope").textContent="🔒 Your bookings are private to you. Group bookings are shared with everyone.";
   const list=scope.filter(t=>f==="all"||(f==="done"?t.status==="done":t.status!=="done")).sort(sortTasks);
   const box=$("#taskList"); box.innerHTML="";
   if (!list.length) box.append(f==="done"?emptyState("🧾","Nothing booked yet","Tick a booking's circle when it's paid and it moves here."):emptyState("🎉","Nothing left to book","Everything on the list is booked. Add anything new as it comes up.","Add a booking",()=>{ window.scrollTo({top:0,behavior:"smooth"}); $("#tTitle").focus(); }));
@@ -1801,7 +1806,7 @@ $("#impClose").addEventListener("click",()=>$("#impDlg").hidden=true);
 $("#impDlg").addEventListener("click",e=>{ if(e.target.id==="impDlg") $("#impDlg").hidden=true; });
 $("#tTitle").addEventListener("input",()=>$("#taskForm").classList.toggle("has",!!$("#tTitle").value.trim()));
 $("#taskForm").addEventListener("submit",async e=>{ e.preventDefault(); const t=$("#tTitle").value.trim(); if(!t) return;
-  if (await write(()=>db.collection("tasks").add({title:t,due:$("#tDue").value||"",status:"open",owner:$("#tWho").value,files:[],ref:"",createdAt:Date.now()}))){ logAct("added a booking: "+t); $("#tTitle").value=""; $("#tDue").value=""; $("#taskForm").classList.remove("has"); } });
+  if (await write(()=>db.collection("tasks").add({title:t,due:$("#tDue").value||"",status:"open",owner:$("#tWho").value,files:[],ref:"",createdAt:Date.now()}))){ logAct("added a booking: "+t,$("#tWho").value||null); $("#tTitle").value=""; $("#tDue").value=""; $("#taskForm").classList.remove("has"); } });
 $("#taskFilters").addEventListener("click",e=>{ const c=e.target.closest(".chip"); if(!c) return; state.taskFilter=c.dataset.f; document.querySelectorAll("#taskFilters .chip").forEach(x=>x.setAttribute("aria-pressed",String(x===c))); renderTasks(); });
 
 /* ---------- flights ---------- */
@@ -1843,7 +1848,7 @@ async function savePaidEur(t,eur){
   if (!(await write(()=>db.doc("tasks/"+t.id).update({paid:eur})))) return;
   const val=eur==null?num(t.est):eur, lk=t.link;
   if (lk&&lk.type==="hop"&&lk.stop){ const s=state.stops.find(x=>x.id===lk.stop); if (s) await write(()=>db.doc("stops/"+s.id).update({hop:{name:s.hop?.name||"",cost:val}})); }
-  else if (lk&&lk.type==="fixed"){ const tr=tById(t.owner); if (tr){ const fx=[...(tr.fixed||[])]; const i=fx.findIndex(x=>String(x.name||"").startsWith(lk.match||"Flights")); if (i>=0){ fx[i]={...fx[i],cost:val}; await saveTraveler(tr.id,{fixed:fx}); } } }
+  else if (lk&&lk.type==="fixed"){ const tr=tById(t.owner); if (tr){ const fx=[...fixedOf(tr.id)]; const i=fx.findIndex(x=>String(x.name||"").startsWith(lk.match||"Flights")); if (i>=0){ fx[i]={...fx[i],cost:val}; await saveFixed(tr.id,fx); } } }
 }
 function flightCard(t,v){
   const col=tColor(v), done=t.status==="done", bs=buyState(t);
@@ -1935,11 +1940,11 @@ function renderBudget(){
   for (const [k,val,c] of parts) bars.append(el("div",{class:"brow"},el("span",{},k),el("div",{class:"bar",style:"--c:"+c},el("b",{style:"width:"+(val/max*100).toFixed(1)+"%"})),el("span",{class:"num",style:"text-align:right"},money(val))));
   bars.append(el("div",{class:"brow",style:"font-weight:600;border-top:1px solid var(--line);margin-top:4px;padding-top:8px"},el("span",{},"Total"),el("span"),el("span",{class:"num",style:"text-align:right"},money(b.total))));
   const ob=travelerBudget(v,tier==="h"?"p":"h"); bars.append(el("p",{class:"sub",style:"margin:10px 0 0"},(tier==="h"?"Staying in hotels":"Staying in hostels")+" instead would be about "+money(ob.total)+"."));
-  const fx=tById(v)?.fixed||[]; const fl=el("div");
+  const fx=fixedOf(v); const fl=el("div");
   if (!fx.length) fl.append(el("div",{class:"muted",style:"font-size:13px"},"Nothing yet. Add flights, insurance, visas."));
-  fx.forEach((f,i)=>fl.append(el("div",{class:"wrow",style:"grid-template-columns:1fr auto auto"},el("span",{},f.name),el("span",{class:"num"},money(num(f.cost))),canWrite?el("button",{class:"iconbtn","aria-label":"Remove "+f.name,onclick:()=>{ const arr=[...fx]; arr.splice(i,1); saveTraveler(v,{fixed:arr}); }},"✕"):el("span"))));
+  fx.forEach((f,i)=>fl.append(el("div",{class:"wrow",style:"grid-template-columns:1fr auto auto"},el("span",{},f.name),el("span",{class:"num"},money(num(f.cost))),canWrite?el("button",{class:"iconbtn","aria-label":"Remove "+f.name,onclick:()=>{ const arr=[...fx]; arr.splice(i,1); saveFixed(v,arr); }},"✕"):el("span"))));
   const fN=el("input",{class:"grow",placeholder:"e.g. Travel insurance",maxlength:"60","aria-label":"Cost name",required:""}), fA=el("input",{type:"number",min:"0",placeholder:"€",style:"width:90px","aria-label":"Amount in euros",required:""});
-  const fForm=el("form",{class:"form",style:"margin:10px 0 0"},fN,fA,el("button",{class:"btn",type:"submit"},"Add")); fForm.addEventListener("submit",e=>{ e.preventDefault(); const n=fN.value.trim(); if(n) saveTraveler(v,{fixed:[...fx,{name:n.slice(0,60),cost:Math.max(0,num(fA.value))}]}); });
+  const fForm=el("form",{class:"form",style:"margin:10px 0 0"},fN,fA,el("button",{class:"btn",type:"submit"},"Add")); fForm.addEventListener("submit",e=>{ e.preventDefault(); const n=fN.value.trim(); if(n) saveFixed(v,[...fx,{name:n.slice(0,60),cost:Math.max(0,num(fA.value))}]); });
   const eW=el("input",{class:"grow",placeholder:"What (e.g. Naxos ferry)",maxlength:"80","aria-label":"Expense",required:""}), eA=el("input",{type:"number",min:"0",step:"0.01",placeholder:"€",style:"width:90px","aria-label":"Amount in euros",required:""});
   const eForm=el("form",{class:"form"},eW,eA,el("button",{class:"btn",type:"submit"},"Log")); eForm.addEventListener("submit",e=>{ e.preventDefault(); const w=eW.value.trim(), a=parseFloat(eA.value); if(w&&a>=0) write(()=>db.collection("expenses").add({what:w,amount:Math.round(a*100)/100,who:v,at:Date.now()})); });
   const xl=el("div"); const ex=state.expenses.filter(e=>(e.who||"me")===v).sort((a,b)=>(b.at||0)-(a.at||0));
@@ -2011,7 +2016,7 @@ function toast(msg,opts={}){ const box=$("#toasts"); if(!box) return; const t=el
   box.append(t); while (box.children.length>3) box.firstChild.remove(); setTimeout(()=>t.remove(),opts.ms||6500); }
 async function softDelete(col,obj,label){ const {id,...data}=obj; if (await write(()=>db.doc(col+"/"+id).delete())) toast("Deleted "+label,{undo:()=>write(()=>db.doc(col+"/"+id).set(data)).then(ok=>ok&&toast("Restored"))}); }
 const actor=()=>state.me||viewing()||"";
-function logAct(text){ if(!db||!canWrite) return; db.collection("activity").add({who:actor(),text:String(text).slice(0,160),at:Date.now()}).catch(()=>{});
+function logAct(text,priv){ if(!db||!canWrite) return; const d={who:actor(),text:String(text).slice(0,160),at:Date.now()}; if (priv) d.priv=priv; db.collection("activity").add(d).catch(()=>{});
   const old=[...state.activity].sort((a,b)=>a.at-b.at); if (old.length>200) old.slice(0,old.length-200).forEach(a=>db.doc("activity/"+a.id).delete().catch(()=>{})); }
 function ago(ms){ const s=(Date.now()-ms)/1000; if(s<60) return "just now"; if(s<3600) return Math.floor(s/60)+"m ago"; if(s<86400) return Math.floor(s/3600)+"h ago"; const d=Math.floor(s/86400); return d<30?d+"d ago":fmt(iso(new Date(ms))); }
 function activityBox(limit,onlyWho){ const list=[...state.activity].filter(a=>!onlyWho||a.who===onlyWho).sort((a,b)=>b.at-a.at).slice(0,limit);
@@ -2019,7 +2024,7 @@ function activityBox(limit,onlyWho){ const list=[...state.activity].filter(a=>!o
   if (!list.length) box.append(el("div",{class:"sub"},"When anyone adds a stop, books something or posts an idea, it shows up here."));
   list.forEach(a=>box.append(el("div",{class:"act"},av(a.who),el("span",{},el("b",{},tById(a.who)?tName(a.who):"Someone")," "+a.text),el("span",{class:"muted",style:"font-size:12px;white-space:nowrap"},ago(a.at)))));
   return box; }
-async function markStatus(t,st){ if (await write(()=>db.doc("tasks/"+t.id).update({status:st}))){ if (st==="done"){ confetti(); logAct("booked "+t.title); toast("Nice! "+t.title+" is booked."); } } }
+async function markStatus(t,st){ if (await write(()=>db.doc("tasks/"+t.id).update({status:st}))){ if (st==="done"){ confetti(); logAct("booked "+t.title,t.owner||null); toast("Nice! "+t.title+" is booked."); } } }
 function confetti(){ if (matchMedia("(prefers-reduced-motion: reduce)").matches) return; const c=el("canvas",{class:"confetti","aria-hidden":"true"}); document.body.append(c);
   const ctx=c.getContext("2d"), W=c.width=innerWidth, H=c.height=innerHeight, cols=["#C0302F","#2B72B8","#2A8C5E","#C7760E","#6F51B8","#C93A78","#15838D"];
   const ps=Array.from({length:150},()=>({x:W/2+(Math.random()-.5)*W*.35,y:H*.32,vx:(Math.random()-.5)*13,vy:-Math.random()*13-4,r:Math.random()*7+4,c:cols[Math.random()*cols.length|0],a:Math.random()*6.28,s:(Math.random()-.5)*.35}));
@@ -2040,7 +2045,7 @@ function searchPool(){ const out=[];
   cmds.forEach(([l,tab])=>out.push({k:"Go to",label:l,go:()=>showTab(tab)}));
   out.push({k:"Action",label:"Add my trip to my calendar",go:()=>downloadIcs(viewing()||state.me)});
   out.push({k:"Action",label:"Get the app on my phone",go:openInstall});
-  state.travelers.forEach(t=>out.push({k:"Person",label:t.name,sub:"Open "+t.name+"'s dashboard",c:tColor(t.id),go:()=>{ setView(t.id); showTab("dash"); }}));
+  state.travelers.forEach(t=>out.push({k:"Person",label:t.name,sub:"Show "+t.name+"'s route on the map",c:tColor(t.id),go:()=>{ showTab("map"); setView(t.id); }}));
   state.stops.forEach(s=>out.push({k:"Stop",label:s.place,sub:tName(s.traveler)+" · "+fmt(s.start)+"–"+fmt(s.end),c:tColor(s.traveler),go:()=>selectStop(s.id)}));
   state.tasks.forEach(t=>out.push({k:t.kind==="flight"?"Flight":"Booking",label:t.title,sub:(t.status==="done"?"Booked":"Not booked")+(t.owner?" · "+tName(t.owner):""),go:()=>{ showTab("bookings"); state.taskFilter="all"; document.querySelectorAll("#taskFilters .chip").forEach(x=>x.setAttribute("aria-pressed",String(x.dataset.f==="all"))); renderTasks(); const e=document.getElementById("bk-"+t.id); if(e){ e.scrollIntoView({block:"center"}); e.classList.add("flash"); setTimeout(()=>e.classList.remove("flash"),1600); } }}));
   state.notes.forEach(n=>out.push({k:n.type==="poll"?"Poll":"Idea",label:n.text,go:()=>showTab("notes")}));
@@ -2160,7 +2165,7 @@ function renderSplit(){ const box=$("#split"); if(!box) return; box.innerHTML=""
       const r=(await loadFx()).r, toEur=x=>Math.round(x/(r[cur.value]||1)*100)/100, eur=toEur(v);
       const doc={shared:true,what,amount:eur,paidBy:pb.value,split,cat:cat.value,at:Date.now()}; if (cur.value!=="EUR") Object.assign(doc,{orig:v,origCur:cur.value});
       if (splitMode!=="equal"){ const sh={}; split.forEach(id=>sh[id]=toEur(c[id]||0)); const diff=Math.round((eur-Object.values(sh).reduce((x,y)=>x+y,0))*100)/100; if (diff) sh[split[0]]=Math.round((sh[split[0]]+diff)*100)/100; doc.shares=sh; }
-      if (await write(()=>db.collection("expenses").add(doc))){ logAct("added a shared cost: "+what+" ("+money(eur)+")"); toast("Added "+what); w.value=""; a.value=""; splitVals={}; catTouched=false; drawSplit(); } });
+      if (await write(()=>db.collection("expenses").add(doc))){ logAct("added a shared cost: "+what+" ("+money(eur)+")",actor()); toast("Added "+what); w.value=""; a.value=""; splitVals={}; catTouched=false; drawSplit(); } });
     left.append(el("div",{class:"box"},el("div",{class:"h2"},"Add a shared cost"),el("p",{class:"sub",style:"margin-top:0"},"Log who paid and who it's for, in any currency. Split it equally, by exact amounts or by shares, and the hub works out who owes who."),f)); }
   const list=el("div");
   if (!shared.length) list.append(emptyState("🧮","No shared costs yet","Log the first dinner, ferry or apartment and the hub works out who owes who.","Add a shared cost",()=>{ const i=document.querySelector("#split input"); if(i){ i.scrollIntoView({behavior:"smooth",block:"center"}); i.focus(); } }));
@@ -2179,7 +2184,7 @@ function renderSplit(){ const box=$("#split"); if(!box) return; box.innerHTML=""
   const pl=el("div");
   if (!plan.length) pl.append(el("div",{class:"empty"},shared.length?"Everyone's square.":"Nothing to settle yet."));
   plan.forEach(p=>pl.append(el("div",{class:"owe"},av(p.from),el("span",{},el("b",{},tName(p.from))," pays ",el("b",{},tName(p.to))),el("span",{class:"num",style:"font-weight:600"},money(p.amt)),
-    canWrite?el("button",{class:"btn ghost sm",onclick:async()=>{ if (await write(()=>db.collection("expenses").add({kind:"settle",from:p.from,to:p.to,amount:p.amt,at:Date.now()}))){ confetti(); logAct("paid "+tName(p.to)+" back "+money(p.amt)); toast(tName(p.from)+" paid "+tName(p.to)+" "+money(p.amt)); } }},"Mark paid"):el("span"))));
+    canWrite?el("button",{class:"btn ghost sm",onclick:async()=>{ if (await write(()=>db.collection("expenses").add({kind:"settle",from:p.from,to:p.to,amount:p.amt,at:Date.now()}))){ confetti(); logAct("paid "+tName(p.to)+" back "+money(p.amt),actor()); toast(tName(p.from)+" paid "+tName(p.to)+" "+money(p.amt)); } }},"Mark paid"):el("span"))));
   right.append(el("div",{class:"box"},el("div",{class:"h2"},"Settle up"),el("p",{class:"sub",style:"margin-top:0"},"The fewest payments to square everyone up."),pl));
   const mx=Math.max(1,...Object.values(bal).map(Math.abs)); const bl=el("div");
   state.travelers.forEach(t=>{ const v=bal[t.id]||0; bl.append(el("div",{class:"brow",style:"grid-template-columns:110px 1fr 90px"},el("span",{},t.name),
@@ -2259,7 +2264,7 @@ function renderHeader(){
   else { $("#cdBig").textContent="Day "+(Math.round((t-s)/864e5)+1); $("#cdLbl").textContent="of the summer"; }
 }
 function fillSelects(){ const v=viewing();
-  for (const [id,withGroup] of [["#sfWho",false],["#tWho",true]]){ const sel=$(id), keep=sel.value; sel.innerHTML=""; if (withGroup) sel.append(el("option",{value:""},"Group")); for (const t of state.travelers) sel.append(el("option",{value:t.id},t.name));
+  for (const [id,withGroup] of [["#sfWho",false],["#tWho",true]]){ const sel=$(id), keep=sel.value; sel.innerHTML=""; if (withGroup) sel.append(el("option",{value:""},"Group (everyone sees it)")); for (const t of state.travelers) if (!withGroup||t.id===state.me) sel.append(el("option",{value:t.id},withGroup?"Just me (private)":t.name));
     sel.value=(sel.dataset.touched&&(keep===""?withGroup:state.travelers.some(t=>t.id===keep)))?keep:(v||(withGroup?"":(state.travelers[0]?.id||""))); if(!sel.dataset.l){ sel.dataset.l="1"; sel.addEventListener("change",()=>sel.dataset.touched="1"); } } }
 
 /* ---------- motion layer ---------- */
@@ -2484,7 +2489,7 @@ async function readImport(){ const raw=$("#impText").value; const out=$("#impOut
   const d2=el("input",{type:"date",value:r.kind==="stay"?(r.checkout||""):"","aria-label":"Until"});
   const price=el("input",{type:"number",min:"0",step:"0.01",value:r.price!=null?String(r.price):"",placeholder:"Price","aria-label":"Price"});
   const cur=el("select",{"aria-label":"Currency"},["EUR","AUD","USD","GBP","CZK"].map(c=>el("option",{value:c},c))); cur.value=r.cur||"EUR";
-  const who=el("select",{"aria-label":"Whose booking"}); who.append(el("option",{value:""},"Group")); state.travelers.forEach(t=>who.append(el("option",{value:t.id},t.name))); who.value=owner||"";
+  const who=el("select",{"aria-label":"Whose booking"}); who.append(el("option",{value:""},"Group (everyone sees it)")); if (state.me) who.append(el("option",{value:state.me},"Just me (private)")); who.value=(owner===state.me?owner:"")||"";
   const match=el("select",{"aria-label":"Which booking"}); const drawMatch=()=>{ const cands=importCandidates({...r,kind:kind.value},who.value); match.innerHTML=""; cands.forEach(({t})=>match.append(el("option",{value:t.id},"Update: "+t.title.slice(0,70)+(t.status==="done"?" (booked)":"")))); match.append(el("option",{value:""},"Add as a new booking")); match.value=cands[0]&&cands[0].sc>=3?cands[0].t.id:""; }; drawMatch();
   who.addEventListener("change",drawMatch); kind.addEventListener("change",drawMatch);
   const logIt=el("input",{type:"checkbox",checked:""}); const eurOf=()=>{ const v=num(price.value); return v>0?Math.round(v/(fxr.r[cur.value]||1)*100)/100:0; };
@@ -2502,7 +2507,7 @@ async function readImport(){ const raw=$("#impText").value; const out=$("#impOut
       if (kind.value==="flight") Object.assign(base,{kind:"flight",legs:(r.legs.length?r.legs:[{from:"?",to:"?",date:d1.value}]).map(l=>({from:l.from,to:l.to,date:l.date||d1.value||""})),est:eur||0,paid:eur||null,options:[],buy:{}});
       ok=!!(await write(()=>db.collection("tasks").add(base))); }
     if (ok&&logIt.checked&&eur>0&&owner2) await write(()=>db.collection("expenses").add({what:label.slice(0,80),amount:eur,who:owner2,at:Date.now()}));
-    if (ok){ confetti(); logAct("booked "+label.slice(0,80)); toast("Saved: "+label.slice(0,60)); $("#impDlg").hidden=true; showTab("bookings"); }
+    if (ok){ confetti(); logAct("booked "+label.slice(0,80),owner2||null); toast("Saved: "+label.slice(0,60)); $("#impDlg").hidden=true; showTab("bookings"); }
     save.disabled=false; });
   out.append(el("div",{class:"imp-card"},
     el("div",{class:"imp-found"},"Found: ",el("b",{},KIND_LBL[r.kind]||"Booking"),r.provider?" from "+r.provider:"",r.flightNo.length?" · "+r.flightNo.join(", "):""),legs,
@@ -2846,13 +2851,13 @@ function loginBusy(on){ ["#lgIn","#lgUp","#lgForgot"].forEach(s=>$(s).disabled=o
   const {data:{session}}=await SB.auth.getSession();
   if (!session&&!recovering) showLogin();
   function offlineBoot(){ let c=null; try{ c=JSON.parse(localStorage.getItem("cache:v1")||"null"); }catch(e){} if(!c) return false;
-      Object.assign(state,{stops:c.stops||[],tasks:c.tasks||[],notes:c.notes||[],expenses:c.expenses||[],travelers:c.travelers||[],packing:c.packing||[],avatars:c.avatars||{},comments:c.comments||[],activity:c.activity||[]}); if (c.settings) state.settings=c.settings; state.me=c.me||null;
+      Object.assign(state,{stops:c.stops||[],tasks:c.tasks||[],notes:c.notes||[],expenses:c.expenses||[],fixed:c.fixed||{},travelers:c.travelers||[],packing:c.packing||[],avatars:c.avatars||{},comments:c.comments||[],activity:c.activity||[]}); if (c.settings) state.settings=c.settings; state.me=c.me||null;
       canWrite=false; db=null; $("#login").hidden=true; $("#app").hidden=false; $("#acctEmail").textContent=c.email||"";
       if (!store.get("view")&&c.me) state.view=c.me;
       renderAll(); if (viewing()) fitTo(viewing());
       banner("You're offline, so this is your saved copy from "+new Date(c.savedAt).toLocaleString("en-AU",{day:"numeric",month:"short",hour:"numeric",minute:"2-digit"})+". You can make changes again once you're back online.");
       addEventListener("online",()=>location.reload(),{once:true}); return true; }
-  function saveCache(){ clearTimeout(saveCache.t); saveCache.t=setTimeout(()=>{ try{ localStorage.setItem("cache:v1",JSON.stringify({savedAt:Date.now(),email:$("#acctEmail").textContent,me:state.me,stops:state.stops,tasks:state.tasks,notes:state.notes,expenses:state.expenses,travelers:state.travelers,packing:state.packing,avatars:state.avatars,comments:[...state.comments].sort((a,b)=>(a.at||0)-(b.at||0)).slice(-200),activity:[...state.activity].sort((a,b)=>b.at-a.at).slice(0,40),settings:state.settings})); }catch(e){} },800); }
+  function saveCache(){ clearTimeout(saveCache.t); saveCache.t=setTimeout(()=>{ try{ localStorage.setItem("cache:v1",JSON.stringify({savedAt:Date.now(),email:$("#acctEmail").textContent,me:state.me,stops:state.stops,tasks:state.tasks,notes:state.notes,expenses:state.expenses,fixed:state.fixed,travelers:state.travelers,packing:state.packing,avatars:state.avatars,comments:[...state.comments].sort((a,b)=>(a.at||0)-(b.at||0)).slice(-200),activity:[...state.activity].sort((a,b)=>b.at-a.at).slice(0,40),settings:state.settings})); }catch(e){} },800); }
   async function boot(){
     let user=null, netFail=false;
     try{ const r=await SB.auth.getUser(); user=r.data&&r.data.user; if (!user&&r.error&&(!navigator.onLine||/fetch|network|Load failed/i.test(r.error.message||""))) netFail=true; }catch(e){ netFail=true; }
@@ -2877,6 +2882,7 @@ function loginBusy(on){ ["#lgIn","#lgUp","#lgForgot"].forEach(s=>$(s).disabled=o
     db.collection("tasks").onSnapshot(s=>{ saveCache(); state.tasks=s.docs.map(d=>({id:d.id,...d.data()})); renderDash(); renderTasks(); renderBudget(); },onErr("bookings"));
     db.collection("notes").onSnapshot(s=>{ saveCache(); state.notes=s.docs.map(d=>({id:d.id,...d.data()})); renderNotes(); renderDash(); },onErr("ideas"));
     db.collection("expenses").onSnapshot(s=>{ saveCache(); state.expenses=s.docs.map(d=>({id:d.id,...d.data()})); renderBudget(); renderSplit(); renderDash(); },onErr("spending"));
+    db.collection("fixed").onSnapshot(s=>{ saveCache(); state.fixed={}; s.docs.forEach(d=>{ const x=d.data(); state.fixed[d.id]=Array.isArray(x&&x.list)?x.list:[]; }); renderBudget(); renderDash(); },()=>{});
     db.collection("packing").onSnapshot(s=>{ saveCache(); state.packing=s.docs.map(d=>({id:d.id,...d.data()})); renderPacking(); },onErr("packing"));
     db.collection("comments").onSnapshot(s=>{ saveCache(); state.comments=s.docs.map(d=>({id:d.id,...d.data()})); renderTasks(); renderNotes(); document.querySelectorAll(".thread").forEach(t=>t._refresh&&t._refresh()); },()=>{});
     db.collection("activity").onSnapshot(s=>{ saveCache(); state.activity=s.docs.map(d=>({id:d.id,...d.data()})); renderDash(); },()=>{});
