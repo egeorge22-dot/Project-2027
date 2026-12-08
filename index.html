@@ -1069,7 +1069,7 @@ body[data-tab]:not([data-tab="dash"]) .nt-route{font-size:22px}
     </div>
   </header>
 
-  <div class="topbar"><div class="viewas" id="viewas"></div><div class="acct-wrap"><button class="iconbtn2" id="searchIcon" type="button" aria-label="Search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></button><button class="iconbtn2 mebtn" id="meBtn" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="Account menu">•</button><div class="acct" id="acctMenu" role="menu" hidden><span id="acctEmail"></span><div id="pwBox" hidden><input type="password" id="pwNew" placeholder="New password (8+ characters)" minlength="8" aria-label="New password"> <button class="btn sm" id="pwSave" type="button">Save</button></div><button class="btn ghost sm" id="searchBtn" type="button">Search <kbd>/</kbd></button><button class="btn ghost sm" id="appBtn" type="button">Get the app</button><button class="btn ghost sm" id="keyBtn" type="button" hidden>Turn on Face ID</button><button class="btn ghost sm" id="notifBtn" type="button" hidden>Turn on notifications</button><button class="btn ghost sm" id="photoBtn" type="button">Change my photo</button><button class="btn ghost sm" id="themeBtn" type="button">Look: Day (switch to Night)</button><button class="btn ghost sm" id="crewBtn" type="button" hidden>Crew & logins</button><input type="file" id="photoIn" accept="image/*" hidden><button class="btn ghost sm" id="pwBtn" type="button">Change password</button><button class="btn ghost sm" id="signOut" type="button">Sign out</button></div></div></div>
+  <div class="topbar"><div class="viewas" id="viewas"></div><div class="acct-wrap"><button class="iconbtn2" id="searchIcon" type="button" aria-label="Search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></button><button class="iconbtn2 mebtn" id="meBtn" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="Account menu">•</button><div class="acct" id="acctMenu" role="menu" hidden><span id="acctEmail"></span><div id="pwBox" hidden><input type="password" id="pwNew" placeholder="New password (8+ characters)" minlength="8" aria-label="New password"> <button class="btn sm" id="pwSave" type="button">Save</button></div><button class="btn ghost sm" id="searchBtn" type="button">Search <kbd>/</kbd></button><button class="btn ghost sm" id="appBtn" type="button">Get the app</button><button class="btn ghost sm" id="keyBtn" type="button" hidden>Turn on Face ID</button><button class="btn ghost sm" id="notifBtn" type="button" hidden>Turn on notifications</button><button class="btn ghost sm" id="photoBtn" type="button">Change my photo</button><button class="btn ghost sm" id="themeBtn" type="button">Look: Day (switch to Night)</button><button class="btn ghost sm" id="soundBtn" type="button" aria-pressed="true">Sounds: on (turn off)</button><button class="btn ghost sm" id="crewBtn" type="button" hidden>Crew & logins</button><input type="file" id="photoIn" accept="image/*" hidden><button class="btn ghost sm" id="pwBtn" type="button">Change password</button><button class="btn ghost sm" id="signOut" type="button">Sign out</button></div></div></div>
 
   <div class="tabs" role="tablist" id="tabs">
     <button class="tab" role="tab" data-tab="dash" aria-selected="true">Dashboard</button>
@@ -1550,7 +1550,7 @@ $("#stopForm").addEventListener("submit",async e=>{ e.preventDefault();
   const g=GAZBY[place.toLowerCase()], loc=g?{lat:g.lat,lng:g.lng}:picked; if (!loc){ $("#sfGeo").textContent="Pick a place from the list or drop a pin first."; return; }
   const r=REG[g?.reg||"DEF"];
   if (await write(()=>db.collection("stops").add({traveler:who,place,country:g?.country||"",lat:loc.lat,lng:loc.lng,start:a,end:b,note:$("#sfNote").value.trim(),stay:{h:r[0],p:r[1]},food:{h:r[2],p:r[3]},local:r[4],fun:{h:12,p:20},events:[],hop:{name:"",cost:0},createdAt:Date.now()}))){
-    logAct("added "+place+" to "+(who===actor()?"their":tName(who)+"'s")+" route ("+fmt(a)+"–"+fmt(b)+")");
+    Snd.play("whistle"); logAct("added "+place+" to "+(who===actor()?"their":tName(who)+"'s")+" route ("+fmt(a)+"–"+fmt(b)+")");
     picked=null; $("#sfPlace").value=""; $("#sfNote").value=""; $("#sfStart").value=b; const nb=D(b); nb.setDate(nb.getDate()+3); $("#sfEnd").value=iso(nb); $("#sfGeo").textContent="Added. Next stop's dates are pre-filled."; } });
 
 /* ---------- budget math ---------- */
@@ -1720,7 +1720,7 @@ $("#impClose").addEventListener("click",()=>$("#impDlg").hidden=true);
 $("#impDlg").addEventListener("click",e=>{ if(e.target.id==="impDlg") $("#impDlg").hidden=true; });
 $("#tTitle").addEventListener("input",()=>$("#taskForm").classList.toggle("has",!!$("#tTitle").value.trim()));
 $("#taskForm").addEventListener("submit",async e=>{ e.preventDefault(); const t=$("#tTitle").value.trim(); if(!t) return;
-  if (await write(()=>db.collection("tasks").add({title:t,due:$("#tDue").value||"",status:"open",owner:$("#tWho").value,files:[],ref:"",createdAt:Date.now()}))){ logAct("added a booking: "+t,$("#tWho").value||null); $("#tTitle").value=""; $("#tDue").value=""; $("#taskForm").classList.remove("has"); } });
+  if (await write(()=>db.collection("tasks").add({title:t,due:$("#tDue").value||"",status:"open",owner:$("#tWho").value,files:[],ref:"",createdAt:Date.now()}))){ Snd.play("add"); logAct("added a booking: "+t,$("#tWho").value||null); $("#tTitle").value=""; $("#tDue").value=""; $("#taskForm").classList.remove("has"); } });
 $("#taskFilters").addEventListener("click",e=>{ const c=e.target.closest(".chip"); if(!c) return; state.taskFilter=c.dataset.f; document.querySelectorAll("#taskFilters .chip").forEach(x=>x.setAttribute("aria-pressed",String(x===c))); renderTasks(); });
 
 /* ---------- flights ---------- */
@@ -1920,7 +1920,7 @@ $("#noteMode").addEventListener("click",e=>{ const b=e.target.closest("button");
 $("#noteForm").addEventListener("submit",async e=>{ e.preventDefault(); const t=$("#nText").value.trim(); if(!t) return;
   if (noteMode==="poll"){ const opts=$("#nOpts").value.split(/[,\n]/).map(s=>s.trim()).filter(Boolean).slice(0,8);
     if (opts.length<2){ toast("Add at least two options, separated by commas."); return; }
-    if (await write(()=>db.collection("notes").add({type:"poll",text:t,options:opts.map(o=>({t:o.slice(0,60),votes:[]})),who:actor(),at:Date.now()}))){ logAct("started a poll: "+t); $("#nText").value=""; $("#nOpts").value=""; } return; }
+    if (await write(()=>db.collection("notes").add({type:"poll",text:t,options:opts.map(o=>({t:o.slice(0,60),votes:[]})),who:actor(),at:Date.now()}))){ Snd.play("add"); logAct("started a poll: "+t); $("#nText").value=""; $("#nOpts").value=""; } return; }
   if (await write(()=>db.collection("notes").add({text:t,who:actor(),votes:[],at:Date.now()}))){ logAct("posted an idea: "+t); $("#nText").value=""; } });
 
 /* ---------- toasts, undo, activity ---------- */
@@ -1938,7 +1938,7 @@ function activityBox(limit,onlyWho){ const list=[...state.activity].filter(a=>!o
   if (!list.length) box.append(el("div",{class:"sub"},"When anyone adds a stop, books something or posts an idea, it shows up here."));
   list.forEach(a=>box.append(el("div",{class:"act"},av(a.who),el("span",{},el("b",{},tById(a.who)?tName(a.who):"Someone")," "+a.text),el("span",{class:"muted",style:"font-size:12px;white-space:nowrap"},ago(a.at)))));
   return box; }
-async function markStatus(t,st){ if (await write(()=>db.doc("tasks/"+t.id).update({status:st}))){ if (st==="done"){ confetti(); logAct("booked "+t.title,t.owner||null); toast("Nice! "+t.title+" is booked."); } } }
+async function markStatus(t,st){ if (await write(()=>db.doc("tasks/"+t.id).update({status:st}))){ if (st==="done"){ confetti(); Snd.play("booked"); logAct("booked "+t.title,t.owner||null); toast("Nice! "+t.title+" is booked."); } } }
 function confetti(){ if (matchMedia("(prefers-reduced-motion: reduce)").matches) return; const c=el("canvas",{class:"confetti","aria-hidden":"true"}); document.body.append(c);
   const ctx=c.getContext("2d"), W=c.width=innerWidth, H=c.height=innerHeight, cols=["#C0302F","#2B72B8","#2A8C5E","#C7760E","#6F51B8","#C93A78","#15838D"];
   const ps=Array.from({length:150},()=>({x:W/2+(Math.random()-.5)*W*.35,y:H*.32,vx:(Math.random()-.5)*13,vy:-Math.random()*13-4,r:Math.random()*7+4,c:cols[Math.random()*cols.length|0],a:Math.random()*6.28,s:(Math.random()-.5)*.35}));
@@ -2079,7 +2079,7 @@ function renderSplit(){ const box=$("#split"); if(!box) return; box.innerHTML=""
       const r=(await loadFx()).r, toEur=x=>Math.round(x/(r[cur.value]||1)*100)/100, eur=toEur(v);
       const doc={shared:true,what,amount:eur,paidBy:pb.value,split,cat:cat.value,at:Date.now()}; if (cur.value!=="EUR") Object.assign(doc,{orig:v,origCur:cur.value});
       if (splitMode!=="equal"){ const sh={}; split.forEach(id=>sh[id]=toEur(c[id]||0)); const diff=Math.round((eur-Object.values(sh).reduce((x,y)=>x+y,0))*100)/100; if (diff) sh[split[0]]=Math.round((sh[split[0]]+diff)*100)/100; doc.shares=sh; }
-      if (await write(()=>db.collection("expenses").add(doc))){ logAct("added a shared cost: "+what+" ("+money(eur)+")",actor()); toast("Added "+what); w.value=""; a.value=""; splitVals={}; catTouched=false; drawSplit(); } });
+      if (await write(()=>db.collection("expenses").add(doc))){ Snd.play("add"); logAct("added a shared cost: "+what+" ("+money(eur)+")",actor()); toast("Added "+what); w.value=""; a.value=""; splitVals={}; catTouched=false; drawSplit(); } });
     left.append(el("div",{class:"box"},el("div",{class:"h2"},"Add a shared cost"),el("p",{class:"sub",style:"margin-top:0"},"Log who paid and who it's for, in any currency. Split it equally, by exact amounts or by shares, and the hub works out who owes who."),f)); }
   const list=el("div");
   if (!shared.length) list.append(emptyState("🧮","No shared costs yet","Log the first dinner, ferry or apartment and the hub works out who owes who.","Add a shared cost",()=>{ const i=document.querySelector("#split input"); if(i){ i.scrollIntoView({behavior:"smooth",block:"center"}); i.focus(); } }));
@@ -2189,14 +2189,53 @@ function renderHeroNT(v,ss,countries){
   $("#tBackH").textContent=nights+" nights, "+countries.size+" "+(countries.size===1?"country":"countries");
   $("#tBack").textContent=ss.length?ss.map(x=>shortPlace(x.place)).join(", ")+(last?". Home from "+shortPlace(last.place)+", "+fmt(last.end)+".":""):"No stops yet.";
 }
-function flipTicket(on){ const t=$("#ticket"); const f=on===undefined?!t.classList.contains("flipped"):on; t.classList.toggle("flipped",f);
+/* ---------- sound effects: synthesised live, no audio files ---------- */
+const Snd=(()=>{ let ctx=null, master=null, on=store.get("sound")!=="off", last={};
+  const ac=()=>{ if(!ctx){ const C=window.AudioContext||window.webkitAudioContext; if(!C) return null; ctx=new C(); master=ctx.createGain(); master.gain.value=.9; master.connect(ctx.destination); } if (ctx.state==="suspended") ctx.resume(); return ctx; };
+  // one note with a quick attack and a natural decay
+  function tone(f,at,dur,o={}){ const c=ctx, t=c.currentTime+at, osc=c.createOscillator(), g=c.createGain();
+    osc.type=o.type||"sine"; osc.frequency.setValueAtTime(f,t); if (o.to) osc.frequency.exponentialRampToValueAtTime(o.to,t+(o.glide||dur));
+    if (o.vib){ const l=c.createOscillator(), lg=c.createGain(); l.frequency.value=o.vib; lg.gain.value=f*.012; l.connect(lg).connect(osc.frequency); l.start(t); l.stop(t+dur); }
+    g.gain.setValueAtTime(0,t); g.gain.linearRampToValueAtTime(o.vol||.15,t+(o.attack||.004)); g.gain.exponentialRampToValueAtTime(.0001,t+dur);
+    osc.connect(g).connect(master); osc.start(t); osc.stop(t+dur+.02); }
+  // a burst of filtered noise: clicks, clacks, punches, whooshes
+  let nb=null; function noise(at,dur,o={}){ const c=ctx, t=c.currentTime+at;
+    if(!nb){ nb=c.createBuffer(1,c.sampleRate*.5,c.sampleRate); const d=nb.getChannelData(0); for(let i=0;i<d.length;i++) d[i]=Math.random()*2-1; }
+    const src=c.createBufferSource(), f=c.createBiquadFilter(), g=c.createGain(); src.buffer=nb;
+    f.type=o.filter||"bandpass"; f.frequency.setValueAtTime(o.freq||2500,t); if (o.to) f.frequency.exponentialRampToValueAtTime(o.to,t+dur); f.Q.value=o.q||1.2;
+    g.gain.setValueAtTime(o.vol||.2,t); g.gain.exponentialRampToValueAtTime(.0001,t+dur);
+    src.connect(f).connect(g).connect(master); src.start(t,Math.random()*.3); src.stop(t+dur+.02); }
+  const bell=(f,at,vol=.12,dur=1.4)=>{ tone(f,at,dur,{type:"sine",vol}); tone(f*2.01,at,dur*.6,{type:"sine",vol:vol*.35}); tone(f*3.02,at,dur*.3,{type:"sine",vol:vol*.12}); };
+  const S={
+    // a split-flap tile settling: tab changes, board rows
+    click(){ noise(0,.028,{freq:3200,q:2,vol:.16}); tone(1900,0,.02,{type:"square",vol:.025}); },
+    // the departure board rattling through letters: flipping your ticket
+    flap(){ for(let i=0;i<11;i++){ const at=i*.032+Math.random()*.008; noise(at,.022,{freq:2200+Math.random()*1800,q:3,vol:.26-i*.01}); } noise(.37,.04,{freq:1400,q:2,vol:.3}); },
+    // the conductor's punch, then the station chime: a booking done
+    booked(){ noise(0,.05,{freq:900,q:.8,vol:.35}); tone(220,0,.07,{type:"square",to:90,vol:.06}); bell(523.25,.16); bell(659.25,.38); bell(783.99,.6,.13,1.8); },
+    // two-note train horn: a new stop on the route
+    whistle(){ tone(554.37,0,.55,{type:"sawtooth",vol:.05,vib:5.5,attack:.04}); tone(698.46,0,.55,{type:"sawtooth",vol:.04,vib:5.5,attack:.04}); tone(554.37,.62,.85,{type:"sawtooth",vol:.05,vib:5.5,attack:.04}); tone(698.46,.62,.85,{type:"sawtooth",vol:.04,vib:5.5,attack:.04}); noise(0,1.45,{filter:"lowpass",freq:700,q:.5,vol:.03}); },
+    // something added: a bright tick-ding
+    add(){ noise(0,.02,{freq:4000,q:2,vol:.1}); bell(880,.03,.09,.6); },
+    // a message sent down the line, and Claude's reply arriving
+    send(){ noise(0,.18,{freq:700,to:4200,q:.8,vol:.3}); },
+    reply(){ bell(987.77,0,.07,.5); bell(1318.5,.09,.07,.7); },
+    // the Look switch: a lamp being turned on or off
+    lamp(on){ noise(0,.03,{freq:1500,q:1.5,vol:.18}); tone(on?660:330,.01,.12,{type:"triangle",to:on?990:220,vol:.05}); },
+    // a quiet "no"
+    error(){ tone(196,0,.12,{type:"triangle",vol:.08}); tone(155.56,.13,.18,{type:"triangle",vol:.08}); },
+  };
+  return { play(n,arg){ if(!on||!S[n]) return; const now=performance.now(); if (last[n]&&now-last[n]<60) return; last[n]=now; try{ if (ac()) S[n](arg); }catch(e){} },
+    get on(){ return on; }, set(v){ on=!!v; store.set("sound",on?"on":"off"); } };
+})();
+function flipTicket(on){ Snd.play("flap"); const t=$("#ticket"); const f=on===undefined?!t.classList.contains("flipped"):on; t.classList.toggle("flipped",f);
   $("#ticketBack").setAttribute("aria-hidden",String(!f)); $("#ticketFront").setAttribute("aria-hidden",String(f)); $("#flipBack").tabIndex=f?0:-1; $("#flipBtn").tabIndex=f?-1:0; (f?$("#flipBack"):$("#flipBtn")).focus({preventScroll:true}); }
 function fillSelects(){ const v=viewing();
   for (const [id,withGroup] of [["#sfWho",false],["#tWho",true]]){ const sel=$(id), keep=sel.value; sel.innerHTML=""; if (withGroup) sel.append(el("option",{value:""},"Group (everyone sees it)")); for (const t of state.travelers) if (!withGroup||t.id===state.me) sel.append(el("option",{value:t.id},withGroup?"Just me (private)":t.name));
     sel.value=(sel.dataset.touched&&(keep===""?withGroup:state.travelers.some(t=>t.id===keep)))?keep:(v||(withGroup?"":(state.travelers[0]?.id||""))); if(!sel.dataset.l){ sel.dataset.l="1"; sel.addEventListener("change",()=>sel.dataset.touched="1"); } } }
 
 const MOTION_OK=()=>!matchMedia("(prefers-reduced-motion: reduce)").matches;
-function showTab(name){ if (document.startViewTransition&&MOTION_OK()&&document.body.dataset.tab&&document.body.dataset.tab!==name){ document.startViewTransition(()=>showTabNow(name)); return; } showTabNow(name); }
+function showTab(name){ if (document.body.dataset.tab&&document.body.dataset.tab!==name) Snd.play("click"); if (document.startViewTransition&&MOTION_OK()&&document.body.dataset.tab&&document.body.dataset.tab!==name){ const vt=document.startViewTransition(()=>showTabNow(name)); for (const p of [vt.ready,vt.finished,vt.updateCallbackDone]) if (p&&p.catch) p.catch(()=>{}); return; } showTabNow(name); }
 function showTabNow(name){ document.querySelectorAll(".tab").forEach(b=>b.setAttribute("aria-selected",String(b.dataset.tab===name))); const inMore=["split","trips","packing","notes","ask"].includes(name); document.querySelectorAll("#bnav [data-go],#sheet [data-go]").forEach(b=>{ const on=b.dataset.go===name||(b.dataset.go==="more"&&inMore); on?b.setAttribute("aria-current","page"):b.removeAttribute("aria-current"); }); $("#sheet").hidden=true; if(window.innerWidth<=700&&showTab.cur!==name) window.scrollTo({top:0}); showTab.cur=name; document.querySelectorAll("[data-panel]").forEach(p=>p.hidden=p.dataset.panel!==name); store.set("hubTab",name); document.body.dataset.tab=name; }
 $("#tabs").addEventListener("click",e=>{ const b=e.target.closest(".tab"); if(b) showTab(b.dataset.tab); });
 $("#bnav").addEventListener("click",e=>{ const b=e.target.closest("[data-go]"); if(!b) return; if(b.dataset.go==="more"){ $("#sheet").hidden=false; return; } showTab(b.dataset.go); });
@@ -2413,7 +2452,7 @@ async function readImport(){ const raw=$("#impText").value; const out=$("#impOut
       if (kind.value==="flight") Object.assign(base,{kind:"flight",legs:(r.legs.length?r.legs:[{from:"?",to:"?",date:d1.value}]).map(l=>({from:l.from,to:l.to,date:l.date||d1.value||""})),est:eur||0,paid:eur||null,options:[],buy:{}});
       ok=!!(await write(()=>db.collection("tasks").add(base))); }
     if (ok&&logIt.checked&&eur>0&&owner2) await write(()=>db.collection("expenses").add({what:label.slice(0,80),amount:eur,who:owner2,at:Date.now()}));
-    if (ok){ confetti(); logAct("booked "+label.slice(0,80),owner2||null); toast("Saved: "+label.slice(0,60)); $("#impDlg").hidden=true; showTab("bookings"); }
+    if (ok){ confetti(); Snd.play("booked"); logAct("booked "+label.slice(0,80),owner2||null); toast("Saved: "+label.slice(0,60)); $("#impDlg").hidden=true; showTab("bookings"); }
     save.disabled=false; });
   out.append(el("div",{class:"imp-card"},
     el("div",{class:"imp-found"},"Found: ",el("b",{},KIND_LBL[r.kind]||"Booking"),r.provider?" from "+r.provider:"",r.flightNo.length?" · "+r.flightNo.join(", "):""),legs,
@@ -2586,11 +2625,11 @@ function renderChat(){ const log=$("#chatLog"); if(!log) return; log.innerHTML="
   if (chat.busy) log.append(el("div",{class:"bubble ai typing"},"Claude is thinking…"));
   log.scrollTop=log.scrollHeight;
   const sg=$("#chatSugg"); sg.innerHTML=""; if (!chat.msgs.length) for (const q of ["What should I book next, and why?","Plan my days at my next stop","Is my budget realistic?","Where do the crew’s routes overlap with mine?"]) sg.append(el("button",{class:"chip",type:"button",onclick:()=>sendChat(q)},q)); }
-async function sendChat(q){ q=String(q||"").trim(); if(!q||chat.busy) return; chat.msgs.push({role:"user",content:q}); chat.busy=true; $("#chatIn").value=""; $("#chatSend").disabled=true; renderChat();
+async function sendChat(q){ q=String(q||"").trim(); if(!q||chat.busy) return; chat.msgs.push({role:"user",content:q}); chat.busy=true; Snd.play("send"); $("#chatIn").value=""; $("#chatSend").disabled=true; renderChat();
   try{ const {data,error}=await SB.functions.invoke("ask",{body:{messages:chat.msgs}});
     if (error){ let msg="Claude couldn't answer right now. Try again in a minute."; try{ const j=await error.context.json(); msg=j.error==="no_key"?"Claude isn't connected yet: the hub needs your Anthropic API key (see the note from Claude in your chat).":(j.error||msg); }catch(e){}
-      chat.msgs.pop(); $("#chatIn").value=q; toast(msg,{ms:10000}); }
-    else chat.msgs.push({role:"assistant",content:String((data&&data.text)||"")}); }
+      chat.msgs.pop(); $("#chatIn").value=q; Snd.play("error"); toast(msg,{ms:10000}); }
+    else { chat.msgs.push({role:"assistant",content:String((data&&data.text)||"")}); Snd.play("reply"); } }
   catch(e){ chat.msgs.pop(); $("#chatIn").value=q; toast("Claude couldn't answer: "+(e.message||e)); }
   chat.busy=false; $("#chatSend").disabled=false; saveChat(); renderChat(); }
 $("#chatForm").addEventListener("submit",e=>{ e.preventDefault(); sendChat($("#chatIn").value); });
@@ -2757,7 +2796,9 @@ function loginBusy(on){ ["#lgIn","#lgUp","#lgForgot"].forEach(s=>$(s).disabled=o
     b.disabled=false; b.textContent="Add to the crew"; });
   const applyTheme=t=>{ const night=t==="night"; document.documentElement.dataset.theme=night?"dark":"light"; const m=document.querySelector('meta[name="theme-color"]'); if(m) m.content=night?"#121512":"#1E4A3B"; $("#themeBtn").textContent=night?"Look: Night (switch to Day)":"Look: Day (switch to Night)"; };
   applyTheme(store.get("theme")||"auto");
-  $("#themeBtn").addEventListener("click",()=>{ const nx=store.get("theme")==="night"?"light":"night"; store.set("theme",nx); applyTheme(nx); });
+  $("#themeBtn").addEventListener("click",()=>{ const nx=store.get("theme")==="night"?"light":"night"; store.set("theme",nx); applyTheme(nx); Snd.play("lamp",nx==="light"); });
+  const soundLbl=()=>{ $("#soundBtn").textContent=Snd.on?"Sounds: on (turn off)":"Sounds: off (turn on)"; $("#soundBtn").setAttribute("aria-pressed",String(Snd.on)); };
+  $("#soundBtn").addEventListener("click",()=>{ Snd.set(!Snd.on); soundLbl(); if (Snd.on) Snd.play("add"); }); soundLbl();
   $("#flipBtn").addEventListener("click",()=>flipTicket(true)); $("#flipBack").addEventListener("click",()=>flipTicket(false));
   $("#photoBtn").addEventListener("click",()=>{ if(!state.me){ toast("Your account isn't linked to a traveller yet."); return; } $("#photoIn").value=""; $("#photoIn").click(); });
   let photoFor=null;
