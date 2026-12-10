@@ -1,6 +1,6 @@
 // Keeps the hub's page and libraries cached so it opens without signal.
 // Trip data itself is cached by the page (last copy you saw), not here.
-const CACHE = "euro27-v8";
+const CACHE = "euro27-v9";
 const SHELL = ["./", "./index.html", "./config.js", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png",
   "https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js",
   "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js"];

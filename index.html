@@ -1032,6 +1032,31 @@ body[data-tab]:not([data-tab="dash"]) .nt-route{font-size:22px}
 .chat-form textarea{min-height:48px;resize:vertical;font:inherit;padding:10px 12px;border:1px solid var(--line);color:var(--ink)}
 .chat-form .btn{min-height:48px}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+/* map: country + sea names, numbered stops, travel modes */
+:root{--land:#E6E7E0;--land-trip:#CADDD0;--land-line:#FFFFFF;--sea-map:#D6E4E8;--halo:#F7F7F3}
+:root[data-theme="dark"]{--land:#2A2F2A;--land-trip:#2F4A3B;--land-line:#121512;--sea-map:#151B1E;--halo:#1B1F1B}
+.country{stroke-width:.9}
+.country.trip{stroke:var(--green);stroke-opacity:.35}
+.clabel{font-family:var(--display);font-weight:600;letter-spacing:.16em;text-transform:uppercase;fill:#77786F;paint-order:stroke;stroke:var(--land);stroke-linejoin:round;pointer-events:none}
+.clabel.on{fill:#2D4C3E;font-weight:800}
+:root[data-theme="dark"] .clabel{fill:#8B8E85}
+:root[data-theme="dark"] .clabel.on{fill:#BFDCCB}
+.slabel{font-family:var(--body);font-style:italic;font-weight:500;letter-spacing:.08em;fill:#5E8492;pointer-events:none;opacity:.95}
+:root[data-theme="dark"] .slabel{fill:#5F7F8A}
+.route.fly{stroke-dasharray:.1 7}
+.route.ferry{stroke-dasharray:9 5;stroke-linecap:butt}
+.rarrow{stroke:var(--halo);stroke-width:1;vector-effect:non-scaling-stroke;pointer-events:none}
+.pnum{font-family:var(--body);font-weight:700;fill:#FFFFFF;pointer-events:none}
+.pin{stroke:#FFFFFF}
+.plabel{font-family:var(--display)!important;font-weight:700!important;letter-spacing:.02em}
+.maplegend{position:absolute;left:10px;bottom:10px;z-index:2;display:flex;flex-direction:column;gap:5px;padding:9px 12px;background:var(--panel);border:1px solid var(--line);border-radius:6px;font:600 12.5px var(--body);color:var(--ink-2);pointer-events:none}
+.maplegend span{display:flex;align-items:center;gap:8px}
+.maplegend svg{flex:none;color:var(--green);width:26px!important;height:10px!important;max-width:none!important}
+.maplegend svg.sq{width:16px!important;height:16px!important}
+.maplegend span{white-space:nowrap}
+.mapbox.zoomed .maplegend{opacity:.92}
+@media (max-width:700px){.mapbox .maphint{display:none!important}.maplegend{position:static;padding:10px 12px;flex-direction:row;flex-wrap:wrap;gap:6px 14px;border:0;border-top:1px solid var(--line);border-radius:0;pointer-events:auto}}
 </style>
 </head>
 <body>
@@ -1093,9 +1118,16 @@ body[data-tab]:not([data-tab="dash"]) .nt-route{font-size:22px}
         <div class="mapbox" id="mapbox">
           <svg id="map" viewBox="0 0 1000 860" role="img" aria-label="Map of Europe with everyone's routes">
             <rect x="-2000" y="-2000" width="5000" height="5000" fill="var(--sea-map)"/>
-            <g id="gCountries"></g><g id="gRoutes"></g><g id="gNow"></g><g id="gPins"></g><g id="gLabels"></g>
+            <g id="gCountries"></g><g id="gCLabels" aria-hidden="true"></g><g id="gRoutes"></g><g id="gNow"></g><g id="gPins"></g><g id="gLabels"></g>
           </svg>
           <div class="mapctl"><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button><button id="zfit" aria-label="Zoom to route" title="Zoom to route">⤢</button></div>
+          <div class="maplegend" id="mapLegend" aria-label="Map key">
+            <span><svg width="26" height="8" viewBox="0 0 26 8" aria-hidden="true"><line x1="1" y1="4" x2="25" y2="4" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>Train, bus or car</span>
+            <span><svg width="26" height="8" viewBox="0 0 26 8" aria-hidden="true"><line x1="2" y1="4" x2="25" y2="4" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-dasharray="0.1 5"/></svg>Flight</span>
+            <span><svg width="26" height="8" viewBox="0 0 26 8" aria-hidden="true"><line x1="1" y1="4" x2="25" y2="4" stroke="currentColor" stroke-width="2.6" stroke-dasharray="7 4"/></svg>Ferry</span>
+            <span><svg class="sq" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="7" fill="var(--green)"/><text x="8" y="11.5" text-anchor="middle" font-size="9.5" font-weight="700" fill="#fff">1</text></svg>Your stops, in order</span>
+            <span><svg class="sq" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><rect x="1" y="3" width="14" height="10" rx="2" fill="var(--land-trip)" stroke="var(--line)"/></svg>Countries you visit</span>
+          </div>
           <div class="maphint" id="mapHint">Use + / − or pinch to zoom · drag to move when zoomed</div>
           <div class="pickhint" id="pickHint" hidden>Click the map to drop your pin</div>
         </div>
@@ -1411,6 +1443,21 @@ document.addEventListener("click",e=>{ const l=document.querySelector(".who-list
 document.addEventListener("keydown",e=>{ if(e.key==="Escape"){ const l=document.querySelector(".who-list"); if(l) l.hidden=true; } });
 
 /* ---------- map ---------- */
+// [name on the map data, label, lng, lat, size tier (1 big … 4 tiny), rotation°]
+const CLAB=[["Spain","Spain",-3.7,40.0,1],["Portugal","Portugal",-8.1,39.7,2,-80],["France","France",2.4,46.7,1],["Germany","Germany",10.3,51.0,1],["Italy","Italy",12.9,42.7,1,52],
+  ["United Kingdom","United Kingdom",-1.9,52.6,2],["Ireland","Ireland",-8.0,53.2,2],["Poland","Poland",19.3,52.1,1],["Czechia","Czechia",15.4,49.75,2],["Austria","Austria",14.4,47.55,2],
+  ["Switzerland","Switzerland",8.1,46.85,3],["Netherlands","Netherlands",5.7,52.35,3],["Belgium","Belgium",4.6,50.6,3],["Luxembourg","Lux.",6.1,49.75,4],["Denmark","Denmark",9.2,56.1,3],
+  ["Norway","Norway",9.4,61.6,1,-62],["Sweden","Sweden",15.2,62.4,1,-62],["Finland","Finland",26.2,63.2,1],["Hungary","Hungary",19.4,47.1,2],["Slovakia","Slovakia",19.6,48.7,3],
+  ["Slovenia","Slovenia",14.8,46.12,3],["Croatia","Croatia",16.2,45.45,3],["Bosnia and Herz.","Bosnia",17.8,44.15,3],["Serbia","Serbia",20.9,44.0,2],["Montenegro","Montenegro",19.25,42.78,4],
+  ["Kosovo","Kosovo",20.9,42.55,4],["Albania","Albania",20.1,40.95,3,-70],["Macedonia","N. Macedonia",21.7,41.6,4],["Greece","Greece",22.1,39.4,1],["Bulgaria","Bulgaria",25.2,42.75,2],
+  ["Romania","Romania",24.9,45.9,1],["Moldova","Moldova",28.5,47.3,4],["Ukraine","Ukraine",31.0,49.1,1],["Belarus","Belarus",28.0,53.6,1],["Lithuania","Lithuania",23.9,55.35,3],
+  ["Latvia","Latvia",25.3,56.85,3],["Estonia","Estonia",25.6,58.7,3],["Turkey","Turkey",32.5,39.2,1],["Russia","Russia",37.0,56.5,1],["Iceland","Iceland",-18.6,64.9,2],
+  ["Morocco","Morocco",-6.3,32.3,2],["Algeria","Algeria",3.0,33.0,1],["Tunisia","Tunisia",9.6,34.3,3,-75],["Libya","Libya",17.0,30.5,1],["Cyprus","Cyprus",33.2,35.05,4],
+  ["Malta","Malta",14.42,35.88,4],["Monaco","Monaco",7.42,43.74,4],["Andorra","Andorra",1.52,42.55,4],["San Marino","San Marino",12.46,43.94,4],["Liechtenstein","Liecht.",9.55,47.15,4]];
+const SEAS=[["Mediterranean Sea",4.8,38.6,0],["Adriatic Sea",15.6,43.0,40],["Aegean Sea",25.2,39.1,0],["Ionian Sea",18.6,38.1,0],["Tyrrhenian Sea",12.1,40.0,0],
+  ["Atlantic Ocean",-12.5,45.0,0],["North Sea",3.3,55.9,0],["Baltic Sea",19.4,57.0,-60],["Black Sea",34.0,43.4,0],["Bay of Biscay",-5.0,45.0,0]];
+// how someone gets to a stop, read from the "getting there" text
+const legMode=s=>{ const h=((s&&s.hop&&s.hop.name)||"").toLowerCase(); return /\bfly|flight|plane|✈/.test(h)?"fly":/ferry|catamaran|boat|sail/.test(h)?"ferry":"ground"; };
 const svg=$("#map"), W=1000, H=860, MINW=90;
 const proj=d3.geoConicConformal().rotate([-12,0]).parallels([38,62]).scale(1268.2641795777038).translate([508.75311346986234,1708.349343255265]);
 const P=(lng,lat)=>proj([lng,lat]);
@@ -1469,16 +1516,22 @@ function renderPins(){
     const dim=focus&&t.id!==focus; const op=dim?.28:1;
     const off=(tIdx(t.id)-(state.travelers.length-1)/2)*1.6*k;
     const xy=ss.map(s=>{ const p=P(s.lng,s.lat); return [p[0]+off,p[1]+off]; });
-    if (xy.length>1){ let d=`M${xy[0][0].toFixed(1)},${xy[0][1].toFixed(1)}`;
-      for (let i=1;i<xy.length;i++){ const [a,b]=[xy[i-1],xy[i]]; const mx=(a[0]+b[0])/2,my=(a[1]+b[1])/2,dx=b[0]-a[0],dy=b[1]-a[1]; d+=` Q${(mx-dy*.14).toFixed(1)},${(my+dx*.14).toFixed(1)} ${b[0].toFixed(1)},${b[1].toFixed(1)}`; }
-      gR.append(sv("path",{d,class:"route",stroke:col,opacity:op,"stroke-width":t.id===focus?3.2:2.2})); }
+    for (let i=1;i<xy.length;i++){ const [a,b]=[xy[i-1],xy[i]]; const dx=b[0]-a[0],dy=b[1]-a[1]; if (Math.hypot(dx,dy)<.5) continue;
+      const cx=(a[0]+b[0])/2-dy*.14, cy=(a[1]+b[1])/2+dx*.14, mode=legMode(ss[i]), main=t.id===focus;
+      gR.append(sv("path",{d:`M${a[0].toFixed(1)},${a[1].toFixed(1)} Q${cx.toFixed(1)},${cy.toFixed(1)} ${b[0].toFixed(1)},${b[1].toFixed(1)}`,class:"route "+mode,stroke:col,opacity:op,"stroke-width":main?3.4:2.2}));
+      if (!dim&&Math.hypot(dx,dy)>26*k){ // arrow at the middle of the curve, pointing the way you travel
+        const mx=.25*a[0]+.5*cx+.25*b[0], my=.25*a[1]+.5*cy+.25*b[1], ang=Math.atan2(b[1]-a[1],b[0]-a[0])*180/Math.PI, z=(main?5.2:4)*k*1.25;
+        gR.append(sv("path",{d:`M${z},0 L${-z*.8},${z*.75} L${-z*.4},0 L${-z*.8},${-z*.75}Z`,class:"rarrow",fill:col,transform:`translate(${mx.toFixed(1)},${my.toFixed(1)}) rotate(${ang.toFixed(0)})`})); } }
     const showLabels=!dim&&(focus?t.id===focus:(visT.length===1||k<0.45));
-    ss.forEach((s,i)=>{ const [x,y]=xy[i]; const r=(state.sel===s.id?7:(dim?3.5:5))*k*1.25;
+    const numbered=!dim&&!!focus&&t.id===focus, named=new Set();
+    ss.forEach((s,i)=>{ const [x,y]=xy[i]; const r=(numbered?(state.sel===s.id?10.5:8.5):(state.sel===s.id?7:(dim?3.5:5)))*k*1.25;
       const c=sv("circle",{cx:x,cy:y,r,fill:col,opacity:op,class:"pin"+(state.sel===s.id?" sel":""),"stroke-width":1.5,tabindex:dim?"-1":"0","aria-label":t.name+": "+s.place+", "+fmt(s.start)+" to "+fmt(s.end)});
       c.addEventListener("pointerdown",e=>e.stopPropagation()); c.addEventListener("click",e=>{ e.stopPropagation(); selectStop(s.id); });
       c.addEventListener("keydown",e=>{ if(e.key==="Enter") selectStop(s.id); });
       const tt=sv("title"); tt.textContent=`${t.name} · ${s.place} · ${fmt(s.start)}–${fmt(s.end)}`; c.append(tt); gP.append(c);
-      if (showLabels||state.sel===s.id){ const txt=(focus||visT.length===1?`${i+1}. `:"")+s.place, w=txt.length*6.6*k, h=13*k;
+      if (numbered){ const nt=sv("text",{x,y:y+r*.36,"text-anchor":"middle",class:"pnum","font-size":r*1.05}); nt.textContent=String(i+1); gP.append(nt); }
+      const nm=shortPlace(s.place).toLowerCase(), dup=named.has(nm)&&state.sel!==s.id; named.add(nm);
+      if ((showLabels||state.sel===s.id)&&!dup){ const txt=(numbered?"":(focus||visT.length===1?`${i+1}. `:""))+shortPlace(s.place), w=txt.length*6.6*k, h=13*k;
         const cands=[[x+r+3*k,y+4*k,"start"],[x-r-3*k,y+4*k,"end"],[x+r+3*k,y+16*k,"start"],[x-r-3*k,y-6*k,"end"],[x+r+3*k,y-8*k,"start"]];
         const bx=([lx,ly,a])=>{ const x0=a==="end"?lx-w:lx; return [x0,ly-h+2*k,x0+w,ly+2*k]; };
         const hit=b=>placed.some(p=>b[0]<p[2]&&b[2]>p[0]&&b[1]<p[3]&&b[3]>p[1]);
@@ -1501,6 +1554,22 @@ function renderPins(){
     g.addEventListener("pointerdown",e=>e.stopPropagation()); g.addEventListener("click",e=>{ e.stopPropagation(); selectStop(f.now.id); });
     gN.append(g); });
   if (picked){ const [x,y]=P(picked.lng,picked.lat); gP.append(sv("circle",{cx:x,cy:y,r:6*k,fill:"var(--ink)",class:"pin"})); }
+  renderPlaceNames(placed,k,focus);
+}
+function renderPlaceNames(placed,k,focus){ const g=$("#gCLabels"); g.innerHTML="";
+  const trip=new Set(state.stops.filter(s=>!state.hidden.has(s.traveler)||s.traveler===focus).map(s=>s.country));
+  const stopNames=new Set(stopsOf(focus).map(s=>shortPlace(s.place).toLowerCase()));
+  const inView=(x,y)=>x>vb.x-20*k&&x<vb.x+vb.w+20*k&&y>vb.y-20*k&&y<vb.y+vb.h+20*k;
+  const hit=b=>placed.some(p=>b[0]<p[2]&&b[2]>p[0]&&b[1]<p[3]&&b[3]>p[1]);
+  for (const [name,lng,lat,rot] of SEAS){ const [x,y]=P(lng,lat); if (!inView(x,y)) continue; const fs=11.5*k;
+    const t=sv("text",{x,y,"text-anchor":"middle",class:"slabel","font-size":fs}); if (rot) t.setAttribute("transform",`rotate(${rot} ${x.toFixed(1)} ${y.toFixed(1)})`); t.textContent=name; g.append(t); }
+  for (const [geo,label,lng,lat,tier,rot] of CLAB){ const on=trip.has(geo);
+    if (!on&&((tier===3&&k>.75)||(tier===4&&k>.42))) continue;
+    if (stopNames.has(label.toLowerCase())) continue;
+    const [x,y]=P(lng,lat); if (!inView(x,y)) continue;
+    const fs=[0,15,12.5,10.5,9.5][tier]*k*(on?1.08:1), w=label.length*fs*.78, h=fs;
+    const box=rot?[x-h,y-w/2,x+h,y+w/2]:[x-w/2,y-h*.8,x+w/2,y+h*.3]; if (!rot&&hit(box)) continue;
+    const t=sv("text",{x,y,"text-anchor":"middle",class:"clabel"+(on?" on":""),"font-size":fs,style:`stroke-width:${2.6*k}px`}); if (rot) t.setAttribute("transform",`rotate(${rot} ${x.toFixed(1)} ${y.toFixed(1)})`); t.textContent=label; g.append(t); }
 }
 function renderPeople(){
   const box=$("#people"); box.innerHTML="";
