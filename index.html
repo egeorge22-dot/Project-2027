@@ -1268,7 +1268,7 @@ const daysTo=s=>Math.round((D(s)-today())/864e5);
 const nightsOf=s=>Math.max(0,Math.round((D(s.end)-D(s.start))/864e5));
 const num=v=>{ const n=Number(v); return isFinite(n)?n:0; };
 const COLORS=Array.from({length:9},(_,i)=>`var(--t${i})`);
-const SCRUB0=D("2027-07-01");
+let SCRUB0=D("2027-07-01"), scrubKey=null, scrubWant=null;
 const store={ get(k){ try{return localStorage.getItem(k);}catch(e){return null;} }, set(k,v){ try{localStorage.setItem(k,v);}catch(e){} } };
 
 const REG = { // stay hostel, stay hotel (per person), food hostel, food hotel, local/day
@@ -1499,7 +1499,13 @@ function mapClick(e){ if(!picking) return; const [x,y]=svgPt(e); const ll=proj.i
   $("#sfGeo").textContent="Pin dropped. Give the place a name above."; renderPins(); }
 $("#sfPick").onclick=()=>{ picking=true; $("#mapbox").classList.add("picking"); $("#pickHint").hidden=false; };
 
-function scrubDay(){ const d=new Date(SCRUB0); d.setDate(d.getDate()+Number($("#scrub").value)); return d; }
+function scrubRaw(){ const d=new Date(SCRUB0); d.setDate(d.getDate()+Number($("#scrub").value)); return d; }
+/* slider runs from the earliest stop anyone has to the last one */
+function syncScrub(){ if (scrubKey===state.stops) return; scrubKey=state.stops;
+  const ss=state.stops.filter(s=>s.start&&s.end), a=[...ss.map(s=>s.start),"2027-07-01"].sort()[0], b=[...ss.map(s=>s.end),"2027-09-10"].sort().pop();
+  const keep=scrubWant||iso(scrubRaw()); SCRUB0=D(a); const max=Math.round((D(b)-SCRUB0)/864e5), r=$("#scrub");
+  r.max=String(max); r.value=String(Math.min(max,Math.max(0,Math.round((D(keep)-SCRUB0)/864e5)))); }
+function scrubDay(){ syncScrub(); return scrubRaw(); }
 function locOn(tid,d){ const x=iso(d); return stopsOf(tid).find(s=>s.start<=x&&x<s.end)||null; }
 function renderMap(){
   const vis=new Set(state.stops.filter(s=>!state.hidden.has(s.traveler)).map(s=>s.country));
@@ -1595,7 +1601,7 @@ function renderWhere(){
   const mb=$("#meetups"); mb.innerHTML=""; const ms=meetups(viewing());
   if (ms.length){ mb.append(el("div",{class:"sub",style:"margin-top:12px;font-weight:600"},"Meet-ups on the cards")); ms.slice(0,6).forEach(m=>mb.append(el("div",{class:"meet"},`${tName(m.a)} + ${tName(m.b)} · ${m.place} · ${fmt(m.s)}–${fmt(m.e)}`))); }
 }
-$("#scrub").addEventListener("input",()=>{ renderWhere(); renderPins(); });
+$("#scrub").addEventListener("input",()=>{ scrubWant=iso(scrubRaw()); renderWhere(); renderPins(); });
 function selectStop(id){
   state.sel=id; const s=state.stops.find(x=>x.id===id), card=$("#stopCard");
   if (!s){ card.hidden=true; renderPins(); return; }
@@ -2709,7 +2715,7 @@ renderChat();
 
 /* ---------- boot ---------- */
 $("#gaz").append(...GAZ.map(g=>el("option",{value:g.name},g.country)));
-{ const off=Math.round((today()-SCRUB0)/864e5); $("#scrub").value=String(off>=0&&off<=91?off:14); }
+{ const t=iso(today()); scrubWant=(t>="2027-05-01"&&t<="2027-09-30")?t:"2027-07-15"; }
 const savedTab=location.hash==="#map"?"map":store.get("hubTab"); if (savedTab&&document.querySelector('[data-panel="'+savedTab+'"]')) showTab(savedTab);
 if ("serviceWorker" in navigator) navigator.serviceWorker.addEventListener("message",e=>{ if(e.data&&e.data.go) showTab(e.data.go); });
 if (location.hash&&document.querySelector('[data-panel="'+location.hash.slice(1)+'"]')) showTab(location.hash.slice(1));
